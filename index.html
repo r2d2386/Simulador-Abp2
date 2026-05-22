@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Clínico ABP: Emergencia Respiratoria</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --background: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .game-container {
+            max-width: 800px;
+            width: 100%;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 25px 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 { margin: 0; font-size: 1.5rem; }
+
+        /* Marcador de Score Flotante */
+        .score-container {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 8px 15px;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            font-weight: bold;
+        }
+        .score-label { font-size: 0.75rem; text-transform: uppercase; display: block; opacity: 0.8; text-align: center;}
+        .score-value { font-size: 1.4rem; text-align: center; display: block;}
+
+        .vitals-panel {
+            background-color: #f1f5f9;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .vital-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .vital-name { font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: bold; }
+        .vital-value { font-size: 1.2rem; font-weight: bold; margin-top: 5px; color: var(--primary); }
+
+        .content { padding: 25px; }
+        .stage-title { color: var(--primary); margin-top: 0; font-size: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+        .description { line-height: 1.6; margin-bottom: 20px; }
+
+        .options-container { display: flex; flex-direction: column; gap: 12px; }
+        
+        .option-btn {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: left;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--primary-light);
+            background-color: #f8fafc;
+        }
+
+        .option-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .feedback {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            line-height: 1.5;
+        }
+
+        .feedback.correct { background-color: #d1fae5; color: #065f46; border: 1px solid #10b981; }
+        .feedback.wrong { background-color: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+
+        .next-btn {
+            margin-top: 20px;
+            background-color: var(--success);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            display: none;
+            font-weight: bold;
+        }
+
+        .next-btn:hover { background-color: #059669; }
+        
+        .reset-btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            display: none;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="header">
+        <h1>Simulador Clínico de Emergencias (ABP)</h1>
+        <div class="score-container">
+            <span class="score-label">Desempeño</span>
+            <span class="score-value" id="score-display">100</span>
+        </div>
+    </div>
+
+    <!-- Panel de Constantes Vitales Dinámicas -->
+    <div class="vitals-panel">
+        <div class="vital-card">
+            <div class="vital-name">Presión Art.</div>
+            <div class="vital-value" id="v-ta">85/55 mmHg</div>
+        </div>
+        <div class="vital-card">
+            <div class="vital-name">Frec. Cardíaca</div>
+            <div class="vital-value" id="v-fc">112 lpm</div>
+        </div>
+        <div class="vital-card">
+            <div class="vital-name">Frec. Resp.</div>
+            <div class="vital-value" id="v-fr">32 rpm</div>
+        </div>
+        <div class="vital-card">
+            <div class="vital-name">Sat. O₂</div>
+            <div class="vital-value" id="v-spo2">86%</div>
+        </div>
+        <div class="vital-card">
+            <div class="vital-name">Estado Mental</div>
+            <div class="vital-value" id="v-mental" style="font-size: 0.95rem;">Confuso</div>
+        </div>
+    </div>
+
+    <div class="content">
+        <h2 id="stage-title" class="stage-title">Fase 1: Triage Inicial en Urgencias</h2>
+        <div id="description" class="description"></div>
+        
+        <div id="options" class="options-container"></div>
+        
+        <div id="feedback" class="feedback"></div>
+        <button id="next-btn" class="next-btn" onclick="nextStage()">Avanzar en el caso</button>
+        <button id="reset-btn" class="reset-btn" onclick="resetGame()">Reiniciar Simulador</button>
+    </div>
+</div>
+
+<script>
+    // Estructura del Caso Clínico
+    const gameData = [
+        {
+            title: "Fase 1: Triage e Intervención Inmediata",
+            description: "Paciente masculino de 68 años con antecedentes de EPOC. Llega al área de urgencias debido a debilidad extrema, tos con flema verdosa y alteración del estado de alerta de inicio agudo hoy por la mañana. Sus signos vitales demuestran hipotensión severa, taquicardia, taquipnea e hipoxemia franca. ¿Cuál es su primera acción médica?",
+            options: [
+                { text: "A) Iniciar de inmediato aporte de oxígeno suplementario controlado (meta 88-92% por su antecedente ventilatorio) y reanimación hídrica guiada con solución cristaloide.", correct: true, feedback: "¡Excelente decisión! La prioridad absoluta es corregir la hipoxemia tisular severa y contrarrestar la hipotensión antes de realizar estudios prolongados. Al tener antecedente de EPOC, modular el oxígeno para no suprimir el estímulo respiratorio es óptimo." },
+                { text: "B) Solicitar una Tomografía Axial Computarizada (TAC) de tórax de alta resolución de forma inmediata antes de intervenir.", correct: false, feedback: "Incorrecto (-20 puntos). Trasladar a un paciente hemodinámicamente inestable y con franca insuficiencia respiratoria fuera del área de urgencias sin estabilizarlo pone en riesgo inminente su vida." },
+                { text: "C) Administrar una dosis de antibiótico intramuscular y egresarlo con cita de seguimiento a su consulta externa.", correct: false, feedback: "Incorrecto (-20 puntos). El paciente cumple con criterios evidentes de sepsis y choque séptico inminente que prohíben categóricamente el manejo ambulatorio. Requiere abordaje hospitalario urgente." }
+            ],
+            vitals: { ta: "110/70 mmHg", fc: "94 lpm", fr: "24 rpm", spo2: "91%", mental: "Más reactivo" }
+        },
+        {
+            title: "Fase 2: Estratificación de la Severidad (CURB-65)",
+            description: "El paciente se ha estabilizado parcialmente tras los fluidos y el oxígeno. Para decidir de manera objetiva el destino del paciente, procede a calcular la escala de severidad pronóstica **CURB-65**. Tomando en cuenta los datos de ingreso (Confusión presente, Urea de 48 mg/dL [BUN >19], FR 32, TA 85/55, Edad 68 años), ¿cuántos puntos tiene el paciente?",
+            options: [
+                { text: "A) 2 Puntos", correct: false, feedback: "Incorrecto (-20 puntos). Revisa bien las variables: El paciente presenta Confusión (+1), BUN alto (+1), FR ≥ 30 (+1), Hipotensión (+1) y Edad ≥ 65 años (+1)." },
+                { text: "B) 4 Puntos", correct: true, feedback: "¡Correcto! El paciente suma un puntaje crítico en la escala (Confusión, Urea/BUN elevado, Frecuencia Respiratoria alta, Presión baja y Edad mayor a 65). Un puntaje igual o superior a 3 indica neumonía grave con alta mortalidad." },
+                { text: "C) 1 Punto", correct: false, feedback: "Incorrecto (-20 puntos). El paciente cumple de forma simultánea con casi todos los criterios de riesgo epidemiológico y clínico de la escala." }
+            ],
+            vitals: { ta: "105/65 mmHg", fc: "92 lpm", fr: "22 rpm", spo2: "92%", mental: "Orientado" }
+        },
+        {
+            title: "Fase 3: Confirmación Diagnóstica",
+            description: "Los laboratorios reportan leucocitosis de 16,500/µL con desviación a la izquierda y acidosis respiratoria leve. ¿Qué estudios de apoyo son indispensables ordenar en este momento para guiar la terapia dirigida posterior?",
+            options: [
+                { text: "A) Radiografía de tórax (AP y lateral) junto con toma de cultivos microbiológicos (hemocultivos y esputo).", correct: true, feedback: "¡Correcto! La radiografía confirmará el síndrome de consolidación pulmonar (infiltrados) necesario para el diagnóstico definitivo, y los cultivos permiten identificar el patógeno para ajustar el tratamiento más adelante." },
+                { text: "B) Prueba de esfuerzo y ecocardiograma transesofágico.", correct: false, feedback: "Incorrecto (-20 puntos). Estos estudios evalúan la función estructural e isquémica cardíaca, no son las pruebas iniciales prioritarias ante un cuadro infeccioso pulmonar agudo." },
+                { text: "C) Resonancia Magnética de campos pulmonares y broncoscopía inmediata.", correct: false, feedback: "Incorrecto (-20 puntos). La resonancia no es el estándar para neumonías y la broncoscopía es un procedimiento invasivo no indicado de primera línea en este escenario de urgencia." }
+            ],
+            vitals: { ta: "110/70 mmHg", fc: "88 lpm", fr: "20 rpm", spo2: "93%", mental: "Alerta" }
+        },
+        {
+            title: "Fase 4: Destino y Tratamiento Definitivo",
+            description: "Con una escala CURB-65 de alta severidad, gasometría con insuficiencia respiratoria hipoxémica e infiltrado lobar inferior derecho confirmado, ¿cuál es la conducta de disposición final y tratamiento más adecuada?",
+            options: [
+                { text: "A) Alta a domicilio con tratamiento oral a base de Amoxicilina simple.", correct: false, feedback: "Incorrecto (-20 puntos). El riesgo de mortalidad es sumamente elevado. Dejar ir al paciente en estas condiciones asegura una falla orgánica multiorgánica en pocas horas." },
+                { text: "B) Ingreso al área de Cuidados Intensivos (UCI) e inicio inmediato de antibioticoterapia doble de amplio espectro por vía intravenosa (ej. Cefalosporina de 3ra generación + Macrólido o Fluoroquinolona respiratoria).", correct: true, feedback: "¡Excelente trabajo! Cumple criterios mayores y menores para requerir vigilancia estrecha en la UCI. La terapia empírica combinada cubre los patógenos más probables asociados a su comorbilidad pulmonar e impacta directamente en la supervivencia." }
+            ],
+            vitals: { ta: "115/75 mmHg", fc: "82 lpm", fr: "18 rpm", spo2: "94%", mental: "Estable" }
+        }
+    ];
+
+    let currentStage = 0;
+    let score = 100;
+
+    function updateScoreDisplay() {
+        document.getElementById("score-display").innerText = score;
+    }
+
+    function loadStage() {
+        if (score <= 0) {
+            showGameOver();
+            return;
+        }
+
+        if (currentStage >= gameData.length) {
+            showEndGame();
+            return;
+        }
+
+        const data = gameData[currentStage];
+        document.getElementById("stage-title").innerText = data.title;
+        document.getElementById("description").innerText = data.description;
+        
+        const optionsDiv = document.getElementById("options");
+        optionsDiv.innerHTML = "";
+        
+        const feedbackDiv = document.getElementById("feedback");
+        feedbackDiv.style.display = "none";
+        document.getElementById("next-btn").style.display = "none";
+
+        data.options.forEach((opt, index) => {
+            const btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.innerText = opt.text;
+            btn.onclick = () => checkAnswer(index, opt.correct, opt.feedback, btn);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(index, isCorrect, feedbackText, selectedButton) {
+        const feedbackDiv = document.getElementById("feedback");
+        feedbackDiv.innerText = feedbackText;
+        feedbackDiv.style.display = "block";
+
+        if (isCorrect) {
+            feedbackDiv.className = "feedback correct";
+            document.getElementById("next-btn").style.display = "inline-block";
+            
+            // Actualizar constantes vitales del paciente dinámicamente al acertar
+            const v = gameData[currentStage].vitals;
+            document.getElementById("v-ta").innerText = v.ta;
+            document.getElementById("v-fc").innerText = v.fc;
+            document.getElementById("v-fr").innerText = v.fr;
+            document.getElementById("v-spo2").innerText = v.spo2;
+            document.getElementById("v-mental").innerText = v.mental;
+
+            // Desactivar botones de opciones para evitar doble respuesta
+            const buttons = document.querySelectorAll(".option-btn");
+            buttons.forEach(b => b.disabled = true);
+        } else {
+            feedbackDiv.className = "feedback wrong";
+            
+            // Restar puntos por respuesta incorrecta
+            score -= 20;
+            if (score < 0) score = 0;
+            updateScoreDisplay();
+
+            // Deshabilitar la opción incorrecta elegida para que intenten con otra
+            selectedButton.disabled = true;
+            selectedButton.style.borderColor = "var(--danger)";
+            selectedButton.style.backgroundColor = "#fef2f2";
+
+            // Si llega a cero tras la mala respuesta, gatillar el fin del juego de inmediato
+            if (score <= 0) {
+                showGameOver();
+            }
+        }
+    }
+
+    function nextStage() {
+        currentStage++;
+        loadStage();
+    }
+
+    function showEndGame() {
+        document.getElementById("stage-title").innerText = "🎉 ¡Caso Resuelto Exitosamente!";
+        document.getElementById("description").innerText = `Felicidades. Has demostrado un juicio clínico sólido aplicando los principios del ABP. Lograste estabilizar al paciente en el triage, calcular su riesgo real, justificar los exámenes confirmatorios e ingresarlo a la unidad adecuada con la terapia antibiótica correcta.\n\nTu puntaje final es de: ${score} / 100.`;
+        document.getElementById("options").innerHTML = "";
+        document.getElementById("feedback").style.display = "none";
+        document.getElementById("next-btn").style.display = "none";
+        document.getElementById("reset-btn").style.display = "inline-block";
+    }
+
+    function showGameOver() {
+        document.getElementById("stage-title").innerText = "导 Game Over Clínico";
+        document.getElementById("description").innerText = "El puntaje de desempeño ha llegado a 0. Debido a retrasos en la estabilización o a decisiones de manejo inadecuadas, el paciente ha desarrollado choque séptico refractario y falla orgánica múltiple irreversible. El análisis de casos ABP permite aprender de estos errores en un entorno seguro. ¡Inténtalo de nuevo!";
+        document.getElementById("options").innerHTML = "";
+        document.getElementById("feedback").style.display = "none";
+        document.getElementById("next-btn").style.display = "none";
+        document.getElementById("reset-btn").style.display = "inline-block";
+        
+        // Empeorar signos vitales en el panel visible
+        document.getElementById("v-ta").innerText = "60/30 mmHg";
+        document.getElementById("v-fc").innerText = "140 lpm";
+        document.getElementById("v-fr").innerText = "38 rpm";
+        document.getElementById("v-spo2").innerText = "72%";
+        document.getElementById("v-mental").innerText = "Estupor/Coma";
+    }
+
+    function resetGame() {
+        currentStage = 0;
+        score = 100;
+        updateScoreDisplay();
+        document.getElementById("v-ta").innerText = "85/55 mmHg";
+        document.getElementById("v-fc").innerText = "112 lpm";
+        document.getElementById("v-fr").innerText = "32 rpm";
+        document.getElementById("v-spo2").innerText = "86%";
+        document.getElementById("v-mental").innerText = "Confuso";
+        document.getElementById("reset-btn").style.display = "none";
+        loadStage();
+    }
+
+    // Inicializar el simulador al cargar la página
+    loadStage();
+</script>
+
+</body>
+</html>
